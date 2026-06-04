@@ -619,7 +619,11 @@ const ALL_BUILTIN_IDS = ['KX1','KX2','KX3','KX4',...KR_IDS,...KK_IDS];
 // ── Supabase ─────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://anoyoyrzyapyrhsqybkw.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_1BEciiVI2jSL_75w4MkqHw_I1t3_MWf';
-const _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let _sb = null;
+function getSB() {
+  if (!_sb) _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  return _sb;
+}
 let currentUser = null;
 let saveTimeout = null;
 
@@ -641,18 +645,18 @@ async function authSubmit() {
   if (!email || !password) { msg.textContent = 'Email et mot de passe requis.'; msg.className='auth-msg error'; return; }
   msg.textContent = 'Chargement...'; msg.className='auth-msg';
   if (authMode === 'login') {
-    const { error } = await _sb.auth.signInWithPassword({ email, password });
+    const { error } = await getSB().auth.signInWithPassword({ email, password });
     if (error) { msg.textContent = 'Identifiants incorrects.'; msg.className='auth-msg error'; }
   } else {
     const pseudo = document.getElementById('auth-pseudo').value.trim() || email.split('@')[0];
-    const { error } = await _sb.auth.signUp({ email, password, options: { data: { pseudo } } });
+    const { error } = await getSB().auth.signUp({ email, password, options: { data: { pseudo } } });
     if (error) { msg.textContent = error.message; msg.className='auth-msg error'; }
     else { msg.textContent = 'Compte créé ! Vérifie ton email puis connecte-toi.'; msg.className='auth-msg success'; switchTab('login'); }
   }
 }
 
 async function authLogout() {
-  await _sb.auth.signOut();
+  await getSB().auth.signOut();
   currentUser = null;
   state = { maps:{}, customEvents:[] };
   document.getElementById('auth-screen').style.display = 'flex';
@@ -662,7 +666,7 @@ async function authLogout() {
 // ── Chargement / Sauvegarde Supabase ─────────────────────────────────────
 async function loadFromSupabase() {
   try {
-    const { data, error } = await _sb.from('tracker_data')
+    const { data, error } = await getSB().from('tracker_data')
       .select('data')
       .eq('user_id', currentUser.id)
       .maybeSingle();
@@ -681,7 +685,7 @@ async function loadFromSupabase() {
 async function saveToSupabase() {
   if (!currentUser) return;
   try {
-    const { error } = await _sb.from('tracker_data').upsert(
+    const { error } = await getSB().from('tracker_data').upsert(
       { user_id: currentUser.id, data: state, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
     );
@@ -1528,7 +1532,7 @@ function applyCascade(selector) {
 }
 
 // ── Initialisation avec auth Supabase ────────────────────────────────────
-_sb.auth.onAuthStateChange(async (event, session) => {
+getSB().auth.onAuthStateChange(async (event, session) => {
   if (session && session.user) {
     currentUser = session.user;
     // Afficher l'app
