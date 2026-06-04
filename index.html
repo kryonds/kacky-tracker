@@ -706,14 +706,14 @@ async function loadState() {
       if (r) state = JSON.parse(r);
       if (!state.maps)         state.maps = {};
       if (!state.customEvents) state.customEvents = [];
-  } catch(e) {}
-  // Migration silencieuse KR4 → KX4 (renommage interne)
+    } catch(e) {}
+  }
+  // Migrations silencieuses
   if (state.maps && state.maps['KR4'] && !state.maps['KX4']) {
     state.maps['KX4'] = state.maps['KR4'];
     delete state.maps['KR4'];
     saveState();
   }
-  // Migration silencieuse KK3 : ancienne numérotation #1→#50 → nouvelle #151→#200 (+ #0 reste)
   (function migrateKK3() {
     const kk3 = state.maps && state.maps['KK3'];
     if (!kk3) return;
@@ -721,7 +721,7 @@ async function loadState() {
     for (let i = 1; i <= 50; i++) {
       const old = kk3[i];
       if (!old) continue;
-      const newKey = i + 150; // 1→151, 2→152 ... 50→200
+      const newKey = i + 150;
       if (!kk3[newKey] || (!kk3[newKey].done && !kk3[newKey].fav && !kk3[newKey].note)) {
         kk3[newKey] = old;
       }
@@ -1536,7 +1536,6 @@ _sb.auth.onAuthStateChange(async (event, session) => {
     document.getElementById('app-layout').style.display = 'none';
   }
 });
-}
 </script>
 </div><!-- end app-layout -->
 </body>
