@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kacky Tracker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Auth screen ── */
+#auth-screen {
+  position: fixed; inset: 0; background: #0f0f0f;
+  display: flex; align-items: center; justify-content: center; z-index: 999;
+}
+.auth-box {
+  background: #161616; border: 1px solid #242424; border-radius: 14px;
+  padding: 2rem; width: 340px; max-width: 92vw;
+}
+.auth-logo { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 4px; font-family: 'Barlow', sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.auth-sub  { font-size: 12px; color: #555; margin-bottom: 1.5rem; }
+.auth-tabs { display: flex; gap: 0; margin-bottom: 1.25rem; border-bottom: 1px solid #242424; }
+.auth-tab  { font-size: 13px; padding: 6px 16px; cursor: pointer; color: #666; border: none; background: transparent; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; font-family: 'Barlow', sans-serif; }
+.auth-tab.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+.auth-label { font-size: 11px; color: #666; margin-bottom: 4px; margin-top: 12px; display: block; text-transform: uppercase; letter-spacing: .04em; }
+.auth-input {
+  width: 100%; font-size: 13px; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid #2a2a2a; background: #111; color: #e8e8e8;
+  outline: none; font-family: 'Barlow', sans-serif; transition: border-color .15s;
+}
+.auth-input:focus { border-color: #444; }
+.auth-btn {
+  width: 100%; margin-top: 16px; padding: 9px; border-radius: 8px;
+  background: #1e3a5f; color: #60a5fa; border: 1px solid #2563eb;
+  font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'Barlow', sans-serif;
+  transition: background .15s; text-transform: uppercase; letter-spacing: .04em;
+}
+.auth-btn:hover { background: #1e4a80; }
+.auth-msg { font-size: 12px; margin-top: 10px; text-align: center; min-height: 18px; }
+.auth-msg.error   { color: #E24B4A; }
+.auth-msg.success { color: #4ade80; }
+.auth-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #7c3aed, #2563eb); border-radius: 14px 14px 0 0; }
+.user-info { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #555; padding: 4px 10px 8px; }
+.logout-btn { font-size: 11px; color: #444; border: none; background: transparent; cursor: pointer; margin-left: auto; transition: color .15s; }
+.logout-btn:hover { color: #E24B4A; }
+body { font-family: 'Barlow', system-ui, -apple-system, sans-serif; background: #0f0f0f; color: #e8e8e8; min-height: 100vh; }
+.layout { display: flex; min-height: 100vh; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 215px; flex-shrink: 0; background: #111;
+  border-right: 1px solid #242424; display: flex; flex-direction: column;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  transition: width 0.3s ease, min-width 0.3s ease;
+  overflow-x: hidden;
+}
+.sidebar.collapsed {
+  width: 0; min-width: 0; border-right: none;
+}
+.sidebar.collapsed > * { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.focus-btn {
+  position: fixed; top: 12px; left: 178px; z-index: 50;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: transparent; border: 1px solid #2a2a2a;
+  color: #555; font-size: 13px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s, color .15s, left 0.3s ease, border-color .15s;
+}
+.focus-btn:hover { background: #1e1e1e; color: #ccc; border-color: #444; }
+.focus-btn.active { left: 10px; color: #60a5fa; border-color: #2563eb; background: #1e3a5f; }
+.sidebar-logo { padding: 1rem 1rem .75rem; border-bottom: 1px solid #242424; }
+.sidebar-logo .title { font-size: 15px; font-weight: 700; color: #fff; }
+.sidebar-logo .sub { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.sidebar-section { padding: .55rem .9rem .15rem; font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+.nav-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; margin: 1px 5px; border-radius: 7px;
+  font-size: 13px; color: #999; cursor: pointer;
+  border: none; background: transparent; text-align: left; width: calc(100% - 10px);
+  transition: background .12s, color .12s;
+}
+.nav-btn:hover { background: #1c1c1c; color: #e8e8e8; }
+.nav-btn.active { background: #1e3a5f; color: #60a5fa; }
+.nav-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.badge {
+  margin-left: auto; font-size: 10px; padding: 2px 6px; border-radius: 10px;
+  background: #1e1e1e; color: #555; min-width: 32px; text-align: center; white-space: nowrap;
+}
+.nav-btn.active .badge { background: #162d4a; color: #60a5fa; }
+.nav-btn-custom { position: relative; }
+.del-btn {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px; border-radius: 50%; border: none;
+  background: #3a1a1a; color: #E24B4A; font-size: 10px;
+  cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 1;
+}
+.nav-btn-custom:hover .del-btn { display: flex; }
+.sidebar-footer { margin-top: auto; padding: 8px 0; border-top: 1px solid #1e1e1e; }
+.pseudo-wrap { padding: 6px 10px; }
+.pseudo-wrap label { font-size: 10px; color: #444; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+.pseudo-input {
+  width: 100%; font-size: 12px; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid #2a2a2a; background: #1a1a1a; color: #aaa;
+  outline: none; transition: border-color .15s;
+  font-family: 'Barlow', sans-serif;
+}
+.pseudo-input:focus { border-color: #444; color: #e8e8e8; }
+.pseudo-input::placeholder { color: #333; }
+.saction {
+  margin: 2px 5px; padding: 6px 10px; border-radius: 7px; font-size: 12px;
+  cursor: pointer; border: 1px dashed #2a2a2a; background: transparent;
+  width: calc(100% - 10px); transition: background .12s; text-align: left;
+  display: flex; align-items: center; gap: 6px;
+}
+.saction.kk   { color: #22d3ee; border-color: #003a40; }
+.saction.kk:hover   { background: #001a20; }
+.saction.add  { color: #F59E0B; border-color: #3a2a00; }
+.saction.add:hover  { background: #1e1500; }
+.saction.exp  { color: #a78bfa; border-color: #2d1a5f; }
+.saction.exp:hover  { background: #15092e; }
+.saction.imp  { color: #34d399; border-color: #003a20; }
+.saction.imp:hover  { background: #001a10; }
+.saction.mig  { color: #888; border-color: #2a2a2a; }
+.saction.mig:hover  { background: #1a1a1a; color: #ccc; }
+
+/* ── Main ── */
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; transition: background 0.5s ease; }
+.topbar {
+  padding: .75rem 1.25rem; border-bottom: 1px solid #242424;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: #161616; position: sticky; top: 0; z-index: 10;
+}
+.topbar-title { font-size: 17px; font-weight: 600; color: #fff; }
+.topbar-sub   { font-size: 11px; color: #555; margin-top: 1px; }
+.stats-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+.stat-pill { font-size: 12px; padding: 4px 12px; border-radius: 20px; font-weight: 500; border: 1px solid; white-space: nowrap; }
+.stat-done { background: #0a2e1a; color: #4ade80; border-color: #166534; }
+.stat-fav  { background: #2d1a00; color: #fbbf24; border-color: #92400e; }
+.progress-bar { height: 3px; background: #1a1a1a; }
+.progress-fill { height: 100%; background: #1D9E75; transition: width .4s; }
+.toolbar {
+  padding: .6rem 1.25rem; border-bottom: 1px solid #242424;
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #141414;
+}
+.toolbar input {
+  flex: 1; min-width: 130px; max-width: 200px; font-size: 13px;
+  padding: 5px 10px; border-radius: 7px; border: 1px solid #282828;
+  background: #1a1a1a; color: #e8e8e8; outline: none; transition: border-color .15s;
+}
+.toolbar input:focus { border-color: #444; }
+.toolbar input::placeholder { color: #555; }
+.filter-btn {
+  font-size: 12px; padding: 4px 11px; border-radius: 20px;
+  border: 1px solid #282828; background: #1a1a1a; color: #666;
+  cursor: pointer; transition: all .15s;
+}
+.filter-btn:hover { border-color: #444; color: #ccc; }
+.filter-btn.active { background: #1e3a5f; color: #60a5fa; border-color: #2563eb; }
+.sort-select {
+  font-size: 12px; padding: 4px 8px; border-radius: 7px;
+  border: 1px solid #282828; background: #1a1a1a; color: #888;
+  cursor: pointer; outline: none; margin-left: auto;
+}
+.sort-select:focus { border-color: #444; }
+
+/* ── Home / Stats ── */
+.home-page { padding: 1.5rem 1.25rem; }
+.home-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.home-sub   { font-size: 13px; color: #555; margin-bottom: 1.5rem; }
+.global-bar-wrap { background: #1a1a1a; border-radius: 8px; height: 8px; margin: 8px 0 4px; overflow: hidden; }
+.global-bar-fill { height: 100%; background: linear-gradient(90deg, #1D9E75, #4ade80); border-radius: 8px; transition: width .5s; }
+.events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 1.5rem; }
+.event-card {
+  background: #161616; border: 1px solid #242424; border-radius: 10px;
+  padding: 14px; cursor: pointer; transition: border-color .15s, transform .1s;
+  position: relative; overflow: hidden;
+}
+.event-card::before {
+  content: '';
+  position: absolute; inset: 0; border-radius: 10px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    transparent 35%,
+    rgba(100,120,255,0.1) 50%,
+    transparent 65%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  background-position: -100% center;
+  pointer-events: none;
+  transition: background-position 0.7s ease;
+}
+.event-card:hover::before {
+  background-position: 200% center;
+}
+.event-card:hover { border-color: #444; transform: translateY(-1px); }
+.event-card .ec-name { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+.event-card .ec-sub  { font-size: 11px; color: #555; margin-bottom: 10px; }
+.event-card .ec-bar  { background: #222; border-radius: 4px; height: 5px; margin-bottom: 6px; overflow: hidden; }
+.event-card .ec-bar-fill { height: 100%; border-radius: 4px; transition: width .4s; }
+.event-card .ec-counts { display: flex; justify-content: space-between; font-size: 11px; }
+.event-card .ec-done { color: #4ade80; }
+.event-card .ec-fav  { color: #fbbf24; }
+.event-card .ec-total{ color: #555; }
+.global-summary { background: #161616; border: 1px solid #242424; border-radius: 10px; padding: 16px; margin-bottom: 1rem; }
+.global-summary h2 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: #fff; }
+.gs-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.gs-stat { flex: 1; min-width: 80px; }
+.gs-num  { font-size: 24px; font-weight: 700; }
+.gs-lbl  { font-size: 11px; color: #555; margin-top: 2px; }
+.game-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1rem; }
+.game-stat-card {
+  background: #161616; border: 1px solid #242424; border-radius: 10px;
+  padding: 14px; position: relative; overflow: hidden;
+}
+.game-stat-card::before {
+  content: ''; position: absolute; inset: 0;
+  opacity: 0.06; pointer-events: none;
+}
+.game-stat-card.tm2020::before { background: radial-gradient(ellipse at 0% 0%, #7c3aed, transparent 70%); }
+.game-stat-card.tmnf::before  { background: radial-gradient(ellipse at 0% 0%, #2563eb, transparent 70%); }
+.game-stat-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.game-stat-bar-wrap { height: 5px; background: #222; border-radius: 3px; margin: 8px 0 10px; overflow: hidden; }
+.game-stat-bar-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+.game-stat-nums { display: flex; gap: 12px; flex-wrap: wrap; }
+.game-stat-num { font-size: 22px; font-weight: 700; }
+.game-stat-lbl { font-size: 10px; color: #555; margin-top: 1px; }
+
+/* ── Grid ── */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 1rem 1.25rem; }
+.map-card {
+  border-radius: 10px; border: 2px solid #2a2a2a; overflow: hidden;
+  cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .1s;
+  position: relative; background: #1a1a1a;
+}
+.map-card:hover { transform: translateY(-2px); }
+.map-card.not-done { border-color: #E24B4A; }
+.map-card.done     { border-color: #1D9E75; }
+.map-card.fav      { border-color: #F59E0B; box-shadow: 0 0 10px rgba(245,158,11,0.28); }
+.map-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #222; }
+.map-thumb-placeholder {
+  width: 100%; aspect-ratio: 16/9; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; background: #1e1e1e; font-size: 11px; color: #555; gap: 3px;
+}
+.ph-hint { font-size: 9px; color: #333; }
+.done-check {
+  position: absolute; top: 5px; left: 5px; width: 20px; height: 20px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; pointer-events: none;
+}
+.done-check.done     { background: #1D9E75; color: #fff; }
+.done-check.not-done { background: #E24B4A; color: #fff; }
+.note-dot {
+  position: absolute; top: 5px; left: 30px; width: 8px; height: 8px;
+  border-radius: 50%; background: #a78bfa; pointer-events: none;
+}
+.fav-btn {
+  position: absolute; top: 5px; right: 5px; width: 26px; height: 26px;
+  border-radius: 50%; border: 2px solid rgba(255,255,255,0.18);
+  background: rgba(0,0,0,0.5); color: rgba(255,255,255,0.3);
+  font-size: 14px; line-height: 1; display: flex; align-items: center;
+  justify-content: center; cursor: pointer; transition: background .2s, border-color .2s, color .2s;
+}
+.fav-btn.active { background: #F59E0B; border-color: #F59E0B; color: #fff; }
+.fav-btn:hover:not(.active) { background: rgba(0,0,0,.75); border-color: rgba(255,255,255,.45); color: #fff; }
+.map-info { padding: 6px 8px 4px; }
+.map-num    { font-size: 13px; font-weight: 600; color: #e8e8e8; }
+.map-status { font-size: 10px; margin-top: 2px; }
+.map-status.done     { color: #1D9E75; }
+.map-status.not-done { color: #E24B4A; }
+.map-status.fav      { color: #F59E0B; }
+.card-actions { display: flex; border-top: 1px solid #222; }
+.clip-btn {
+  flex: 1; font-size: 10px; text-align: center; padding: 5px 4px;
+  color: #60a5fa; cursor: pointer; transition: background .1s;
+  border: none; background: transparent; border-right: 1px solid #222;
+}
+.clip-btn:hover { background: #1e3a5f; }
+.note-btn {
+  font-size: 10px; padding: 5px 6px; color: #777; cursor: pointer;
+  transition: background .1s, color .1s; border: none; background: transparent;
+  border-right: 1px solid #222; flex-shrink: 0;
+}
+.note-btn:hover { background: #1e1a2e; color: #a78bfa; }
+.note-btn.has-note { color: #a78bfa; }
+.edit-btn {
+  font-size: 11px; padding: 5px 7px; color: #555;
+  cursor: pointer; transition: background .1s, color .1s;
+  border: none; background: transparent; flex-shrink: 0;
+}
+.edit-btn:hover { background: #222; color: #ccc; }
+.empty { text-align: center; padding: 4rem; color: #555; font-size: 14px; grid-column: 1/-1; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #1e1e1e; border: 1px solid #333; color: #e8e8e8;
+  padding: 10px 20px; border-radius: 10px; font-size: 13px;
+  z-index: 200; opacity: 0; transition: opacity .3s;
+  pointer-events: none; white-space: nowrap; max-width: 90vw; text-align: center;
+}
+.toast.show { opacity: 1; }
+.toast.success { border-color: #166534; color: #4ade80; }
+.toast.error   { border-color: #5a1a1a; color: #E24B4A; }
+.toast.info    { border-color: #1e3a5f; color: #60a5fa; }
+
+/* ── Modals ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.82);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal { background: #1e1e1e; border-radius: 12px; border: 1px solid #2e2e2e; padding: 1.5rem; max-width: 430px; width: 93%; max-height: 90vh; overflow-y: auto; }
+.modal h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #fff; }
+.modal label { font-size: 12px; color: #777; display: block; margin-bottom: 4px; margin-top: 12px; }
+.modal input[type="url"], .modal input[type="text"], .modal input[type="number"] {
+  width: 100%; font-size: 13px; padding: 7px 10px;
+  border-radius: 8px; border: 1px solid #2e2e2e; background: #111; color: #e8e8e8; outline: none;
+}
+.modal textarea {
+  width: 100%; font-size: 13px; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid #2e2e2e; background: #111; color: #e8e8e8; outline: none;
+  resize: vertical; min-height: 80px; font-family: inherit; line-height: 1.5;
+}
+.modal input:focus, .modal textarea:focus { border-color: #555; }
+.modal-btns { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.btn { font-size: 13px; padding: 7px 16px; border-radius: 8px; border: 1px solid #2e2e2e; cursor: pointer; background: #252525; color: #e8e8e8; transition: background .1s; }
+.btn:hover { background: #2e2e2e; }
+.btn.primary { background: #1e3a5f; color: #60a5fa; border-color: #2563eb; }
+.btn.primary:hover { background: #1e4a80; }
+.btn.purple  { background: #1e1040; color: #a78bfa; border-color: #4c1d95; }
+.btn.purple:hover  { background: #2a1555; }
+.btn.green   { background: #0a2e1a; color: #4ade80; border-color: #166534; }
+.btn.green:hover   { background: #0d3d22; }
+.thumb-preview { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; margin-top: 8px; border: 1px solid #2e2e2e; display: none; background: #111; }
+.yt-preview {
+  width: 100%; aspect-ratio: 16/9; border-radius: 8px; margin-top: 8px;
+  border: 1px solid #2e2e2e; display: none; background: #111;
+  position: relative; overflow: hidden; cursor: pointer;
+}
+.yt-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yt-preview .yt-play {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.35); transition: background .15s;
+}
+.yt-preview:hover .yt-play { background: rgba(0,0,0,0.55); }
+.yt-play-btn {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: #ff0000; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; color: #fff; flex-shrink: 0;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+}
+.form-row { display: flex; gap: 10px; }
+.form-row > div { flex: 1; }
+.hint { font-size: 11px; color: #555; margin-top: 5px; }
+
+/* ── KK Loader ── */
+
+.topbar-title, .home-title, .sidebar-logo .title, .modal h2,
+.map-num, .event-card .ec-name, .gs-num, .sidebar-section,
+h1, h2, h3 {
+  font-family: 'Barlow', system-ui, sans-serif;
+}
+h1, h2, .topbar-title, .home-title {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.event-summary {
+  margin: 1rem 1.25rem 0;
+  background: #161616; border: 1px solid #242424; border-radius: 10px;
+  padding: 16px; position: relative; overflow: hidden;
+}
+.event-summary::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  opacity: 0.08;
+}
+.event-summary-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #555; margin-bottom: 12px; }
+.event-summary-row { display: flex; gap: 0; flex-wrap: wrap; margin-bottom: 12px; }
+.event-summary-stat { flex: 1; min-width: 80px; border-right: 1px solid #222; padding: 0 16px; }
+.event-summary-stat:first-child { padding-left: 0; }
+.event-summary-stat:last-child { border-right: none; }
+.event-summary-num { font-size: 26px; font-weight: 700; font-family: 'Barlow', sans-serif; }
+.event-summary-lbl { font-size: 10px; color: #555; margin-top: 2px; }
+.event-summary-bar-wrap { height: 5px; background: #222; border-radius: 3px; overflow: hidden; }
+.event-summary-bar-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: #0f0f0f; }
+::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+
+/* ── Particules ── */
+#particles-canvas {
+  position: fixed; top: 0; left: 215px; right: 0; bottom: 0;
+  pointer-events: none; z-index: 0; opacity: 0;
+  transition: opacity 1s ease, left 0.3s ease;
+}
+.sidebar.collapsed ~ * #particles-canvas,
+.layout.focused #particles-canvas { left: 0; }
+#particles-canvas.visible { opacity: 1; }
+
+/* ── Card entrance animation ── */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes favGlow {
+  0%   { box-shadow: 0 0 6px rgba(245,158,11,0.3); }
+  50%  { box-shadow: 0 0 16px rgba(245,158,11,0.7), 0 0 30px rgba(245,158,11,0.2); }
+  100% { box-shadow: 0 0 6px rgba(245,158,11,0.3); }
+}
+.map-card, .event-card {
+  animation: cardIn 0.35s ease both;
+}
+.map-card.fav {
+  border-color: #F59E0B;
+  animation: cardIn 0.35s ease both, favGlow 2s ease-in-out 0.35s infinite;
+}
+</style>
+</head>
+<body>
+<!-- ══ AUTH SCREEN ══ -->
+<div id="auth-screen">
+  <div class="auth-box" style="position:relative">
+    <div class="auth-accent"></div>
+    <div class="auth-logo">Kacky Tracker</div>
+    <div class="auth-sub">Connecte-toi pour accéder à ta progression</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Connexion</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">Créer un compte</button>
+    </div>
+    <label class="auth-label">Email</label>
+    <input class="auth-input" id="auth-email" type="email" placeholder="ton@email.com" onkeydown="if(event.key==='Enter')authSubmit()">
+    <label class="auth-label">Mot de passe</label>
+    <input class="auth-input" id="auth-password" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')authSubmit()">
+    <div id="auth-pseudo-wrap" style="display:none">
+      <label class="auth-label">Ton pseudo (affiché dans les partages)</label>
+      <input class="auth-input" id="auth-pseudo" type="text" placeholder="ex: kryon.ds" maxlength="30">
+    </div>
+    <button class="auth-btn" onclick="authSubmit()" id="auth-submit-btn">Se connecter</button>
+    <div class="auth-msg" id="auth-msg"></div>
+  </div>
+</div>
+
+<div class="layout" style="display:none" id="app-layout">
+
+<!-- ══ SIDEBAR ══ -->
+<nav class="sidebar">
+  <div class="sidebar-logo" style="display:flex;align-items:center;justify-content:space-between;padding-right:.5rem;text-transform: uppercase;">
+    <div>
+      <div class="title">Kacky Tracker</div>
+      <div class="sub">Progression perso</div>
+    </div>
+  </div>
+
+  <div class="sidebar-section">Général</div>
+  <button class="nav-btn" data-event="HOME" onclick="switchEvent('HOME',this)">
+    <span class="nav-dot" style="background:#888"></span>Accueil
+    <span class="badge" id="badge-HOME">stats</span>
+  </button>
+
+  <div class="sidebar-section">Kacky Remixed</div>
+  <button class="nav-btn" data-event="KX1" onclick="switchEvent('KX1',this)"><span class="nav-dot" style="background:#7c3aed"></span>KX1<span class="badge" id="badge-KX1">—</span></button>
+  <button class="nav-btn" data-event="KX2" onclick="switchEvent('KX2',this)"><span class="nav-dot" style="background:#7c3aed"></span>KX2<span class="badge" id="badge-KX2">—</span></button>
+  <button class="nav-btn" data-event="KX3" onclick="switchEvent('KX3',this)"><span class="nav-dot" style="background:#7c3aed"></span>KX3<span class="badge" id="badge-KX3">—</span></button>
+  <button class="nav-btn active" data-event="KX4" onclick="switchEvent('KX4',this)"><span class="nav-dot" style="background:#7c3aed"></span>KX4<span class="badge" id="badge-KX4">—</span></button>
+
+  <div class="sidebar-section">Kacky Reloaded</div>
+  <button class="nav-btn" data-event="KR1" onclick="switchEvent('KR1',this)"><span class="nav-dot" style="background:#e05a00"></span>KR1<span class="badge" id="badge-KR1">—</span></button>
+  <button class="nav-btn" data-event="KR2" onclick="switchEvent('KR2',this)"><span class="nav-dot" style="background:#e05a00"></span>KR2<span class="badge" id="badge-KR2">—</span></button>
+  <button class="nav-btn" data-event="KR3" onclick="switchEvent('KR3',this)"><span class="nav-dot" style="background:#e05a00"></span>KR3<span class="badge" id="badge-KR3">—</span></button>
+  <button class="nav-btn" data-event="KR4" onclick="switchEvent('KR4',this)"><span class="nav-dot" style="background:#e05a00"></span>KR4<span class="badge" id="badge-KR4">—</span></button>
+  <button class="nav-btn" data-event="KR5" onclick="switchEvent('KR5',this)"><span class="nav-dot" style="background:#e05a00"></span>KR5<span class="badge" id="badge-KR5">—</span></button>
+  <button class="nav-btn" data-event="KR6" onclick="switchEvent('KR6',this)"><span class="nav-dot" style="background:#e05a00"></span>KR6<span class="badge" id="badge-KR6">—</span></button>
+
+  <div class="sidebar-section">Kackiest Kacky</div>
+  <button class="nav-btn" data-event="KK1"  onclick="switchEvent('KK1',this)"><span class="nav-dot" style="background:#2563eb"></span>KK1<span class="badge" id="badge-KK1">—</span></button>
+  <button class="nav-btn" data-event="KK2"  onclick="switchEvent('KK2',this)"><span class="nav-dot" style="background:#2563eb"></span>KK2<span class="badge" id="badge-KK2">—</span></button>
+  <button class="nav-btn" data-event="KK3"  onclick="switchEvent('KK3',this)"><span class="nav-dot" style="background:#2563eb"></span>KK3<span class="badge" id="badge-KK3">—</span></button>
+  <button class="nav-btn" data-event="KK4"  onclick="switchEvent('KK4',this)"><span class="nav-dot" style="background:#2563eb"></span>KK4<span class="badge" id="badge-KK4">—</span></button>
+  <button class="nav-btn" data-event="KK5"  onclick="switchEvent('KK5',this)"><span class="nav-dot" style="background:#2563eb"></span>KK5<span class="badge" id="badge-KK5">—</span></button>
+  <button class="nav-btn" data-event="KK6"  onclick="switchEvent('KK6',this)"><span class="nav-dot" style="background:#2563eb"></span>KK6<span class="badge" id="badge-KK6">—</span></button>
+  <button class="nav-btn" data-event="KK7"  onclick="switchEvent('KK7',this)"><span class="nav-dot" style="background:#2563eb"></span>KK7<span class="badge" id="badge-KK7">—</span></button>
+  <button class="nav-btn" data-event="KK8"  onclick="switchEvent('KK8',this)"><span class="nav-dot" style="background:#2563eb"></span>KK8<span class="badge" id="badge-KK8">—</span></button>
+  <button class="nav-btn" data-event="KK9"  onclick="switchEvent('KK9',this)"><span class="nav-dot" style="background:#2563eb"></span>KK9<span class="badge" id="badge-KK9">—</span></button>
+  <button class="nav-btn" data-event="KK10" onclick="switchEvent('KK10',this)"><span class="nav-dot" style="background:#2563eb"></span>KK10<span class="badge" id="badge-KK10">—</span></button>
+
+  <div class="sidebar-section" id="custom-section" style="display:none">Événements custom</div>
+  <div id="custom-nav-list"></div>
+
+  <div class="sidebar-footer">
+    <div class="pseudo-wrap">
+      <label>Ton pseudo</label>
+      <input class="pseudo-input" id="pseudo-input" type="text" placeholder="ex: kryon.ds" maxlength="30" oninput="savePseudo(this.value)">
+    </div>
+    <button class="saction add" onclick="openAddEventModal()">＋ Ajouter un événement</button>
+    <button class="saction" style="color:#f472b6;border-color:#4a1535" onclick="shareProgression()">📸 Partager progression</button>
+    <button class="saction exp" onclick="exportJSON()">⬇ Exporter sauvegarde</button>
+    <button class="saction imp" onclick="triggerImport()">⬆ Importer sauvegarde</button>
+    <button class="saction mig" id="migrate-btn" onclick="migrateOldData()" style="display:none">🔄 Importer ancienne save</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(this)">
+    <div style="padding:10px 12px 6px;font-size:10px;color:#333;text-align:center;letter-spacing:.03em">Créé par <span style="color:#555">@kryon.ds</span></div>
+  </div>
+</nav>
+<button class="focus-btn" id="focus-btn" onclick="toggleFocus()" title="Mode focus">⇔</button>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="page-title">Kacky Remixed 4</div>
+      <div class="topbar-sub"   id="page-sub">100 maps · #201 → #300</div>
+    </div>
+    <div class="stats-pills" id="stats"></div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="toolbar" id="toolbar">
+    <input type="text" id="search" placeholder="Chercher une map..." oninput="render()">
+    <button class="filter-btn active" id="f-all"     onclick="setFilter('all')">Toutes</button>
+    <button class="filter-btn"        id="f-done"    onclick="setFilter('done')">Finies</button>
+    <button class="filter-btn"        id="f-notdone" onclick="setFilter('notdone')">Non finies</button>
+    <button class="filter-btn"        id="f-fav"     onclick="setFilter('fav')">Favoris</button>
+    <button class="filter-btn"        id="f-notes"   onclick="setFilter('notes')">📝 Notes</button>
+    <select class="sort-select" id="sort-select" onchange="render()">
+      <option value="num-asc">N° croissant</option>
+      <option value="num-desc">N° décroissant</option>
+      <option value="done-first">Finies en premier</option>
+      <option value="notdone-first">Non finies en premier</option>
+      <option value="fav-first">Favoris en premier</option>
+      <option value="notes-first">Notes en premier</option>
+    </select>
+  </div>
+  <div id="page-content"></div>
+</div>
+</div>
+
+<canvas id="particles-canvas"></canvas>
+<div id="modal-container"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Config événements ────────────────────────────────────────────────────────
+// ─── Couleurs de fond par catégorie ──────────────────────────────────────────
+const EVENT_BG = {
+  HOME: 'radial-gradient(ellipse at 18% 18%, #1a1a4a 0%, #0d0d28 55%, #0f0f0f 100%)',
+  KX1:  'radial-gradient(ellipse at 18% 18%, #280f52 0%, #150828 55%, #0f0f0f 100%)',
+  KX2:  'radial-gradient(ellipse at 18% 18%, #280f52 0%, #150828 55%, #0f0f0f 100%)',
+  KX3:  'radial-gradient(ellipse at 18% 18%, #280f52 0%, #150828 55%, #0f0f0f 100%)',
+  KX4:  'radial-gradient(ellipse at 18% 18%, #280f52 0%, #150828 55%, #0f0f0f 100%)',
+  KR1:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KR2:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KR3:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KR4:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KR5:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KR6:  'radial-gradient(ellipse at 18% 18%, #4a1c00 0%, #261000 55%, #0f0f0f 100%)',
+  KK1:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK2:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK3:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK4:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK5:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK6:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK7:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK8:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK9:  'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+  KK10: 'radial-gradient(ellipse at 18% 18%, #081d52 0%, #040e2a 55%, #0f0f0f 100%)',
+};
+
+function applyBackground(id) {
+  const ev = getEvent(id);
+  let bg = EVENT_BG[id];
+  if (!bg && ev) {
+    // Pour les events custom : dégradé basé sur leur couleur
+    const c = ev.color || '#888';
+    bg = `radial-gradient(ellipse at 20% 20%, ${hexToRgba(c, 0.15)} 0%, #0f0f0f 70%)`;
+  }
+  document.querySelector('.main').style.background = bg || '#0f0f0f';
+}
+
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function range(from, to) {
+  const step = from <= to ? 1 : -1, arr = [];
+  for (let i = from; step > 0 ? i <= to : i >= to; i += step) arr.push(i);
+  return arr;
+}
+const BUILTIN = {
+  KX1:  { label:'Kacky Remixed 1',  short:'KX1',  color:'#7c3aed', sub:'75 maps · #0→#74',    nums:range(0,74),      thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kx/${n}.jpg` },
+  KX2:  { label:'Kacky Remixed 2',  short:'KX2',  color:'#7c3aed', sub:'51 maps · #75→#125',  nums:range(75,125),    thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kx/${n}.jpg` },
+  KX3:  { label:'Kacky Remixed 3',  short:'KX3',  color:'#7c3aed', sub:'75 maps · #126→#200', nums:range(126,200),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kx/${n}.jpg` },
+  KX4:  { label:'Kacky Remixed 4',   short:'KX4',  color:'#7c3aed', sub:'100 maps · #201→#300', nums:range(201,300),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kx/${n}.jpg` },
+  KR1:  { label:'Kacky Reloaded 1',  short:'KR1',  color:'#e05a00', sub:'75 maps · #1→#75',     nums:range(1,75),      thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KR2:  { label:'Kacky Reloaded 2',  short:'KR2',  color:'#e05a00', sub:'75 maps · #76→#150',   nums:range(76,150),    thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KR3:  { label:'Kacky Reloaded 3',  short:'KR3',  color:'#e05a00', sub:'75 maps · #151→#225',  nums:range(151,225),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KR4:  { label:'Kacky Reloaded 4',  short:'KR4',  color:'#e05a00', sub:'75 maps · #226→#300',  nums:range(226,300),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KR5:  { label:'Kacky Reloaded 5',  short:'KR5',  color:'#e05a00', sub:'75 maps · #301→#375',  nums:range(301,375),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KR6:  { label:'Kacky Reloaded 6',  short:'KR6',  color:'#e05a00', sub:'75 maps · #376→#450',  nums:range(376,450),   thumb: n=>`https://cdn.kacky.gg/cdn-cgi/image/width=800,quality=85,fit=scale-down/assets/kr/${n}.jpg` },
+  KK1:  { label:'Kackiest Kacky 1',  short:'KK1',  color:'#2563eb', sub:'70 maps · #1→#70',     nums:range(1,70),      thumb:null },
+  KK2:  { label:'Kackiest Kacky 2',  short:'KK2',  color:'#2563eb', sub:'80 maps · #71→#150',   nums:range(71,150),    thumb:null },
+  KK3:  { label:'Kackiest Kacky 3',  short:'KK3',  color:'#2563eb', sub:'51 maps · #0 + #151→#200', nums:[0,...range(151,200)], thumb:null },
+  KK4:  { label:'Kackiest Kacky 4',  short:'KK4',  color:'#2563eb', sub:'50 maps · #-1→#-50',   nums:range(-1,-50),    thumb:null },
+  KK5:  { label:'Kackiest Kacky 5',  short:'KK5',  color:'#2563eb', sub:'50 maps · #-51→#-100', nums:range(-51,-100),  thumb:null },
+  KK6:  { label:'Kackiest Kacky 6',  short:'KK6',  color:'#2563eb', sub:'50 maps · #-101→#-150',nums:range(-101,-150), thumb:null },
+  KK7:  { label:'Kackiest Kacky 7',  short:'KK7',  color:'#2563eb', sub:'75 maps · #201→#275',  nums:range(201,275),   thumb:null },
+  KK8:  { label:'Kackiest Kacky 8',  short:'KK8',  color:'#2563eb', sub:'50 maps · #-151→#-200',nums:range(-151,-200), thumb:null },
+  KK9:  { label:'Kackiest Kacky 9',  short:'KK9',  color:'#2563eb', sub:'50 maps · #276→#325',  nums:range(276,325),   thumb:null },
+  KK10: { label:'Kackiest Kacky 10', short:'KK10', color:'#2563eb', sub:'95 maps · #326→#420',  nums:range(326,420),   thumb:null },
+};
+const KK_IDS = ['KK1','KK2','KK3','KK4','KK5','KK6','KK7','KK8','KK9','KK10'];
+const KR_IDS = ['KR1','KR2','KR3','KR4','KR5','KR6'];
+const ALL_BUILTIN_IDS = ['KX1','KX2','KX3','KX4',...KR_IDS,...KK_IDS];
+
+// ─── État ─────────────────────────────────────────────────────────────────────
+// ── Supabase ─────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://anoyoyrzyapyrhsqybkw.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFub3lveXJ6eWFweXJoc3F5Ymt3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1Njk2ODUsImV4cCI6MjA5NjE0NTY4NX0.nWnSXrw_eCluO4pvwKoqjmjTAtwANnAqnmYcnS-vaY8';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
+let saveTimeout = null;
+
+// ── Auth ─────────────────────────────────────────────────────────────────
+let authMode = 'login';
+function switchTab(mode) {
+  authMode = mode;
+  document.getElementById('tab-login').classList.toggle('active', mode==='login');
+  document.getElementById('tab-signup').classList.toggle('active', mode==='signup');
+  document.getElementById('auth-pseudo-wrap').style.display = mode==='signup' ? '' : 'none';
+  document.getElementById('auth-submit-btn').textContent = mode==='login' ? 'Se connecter' : 'Créer mon compte';
+  document.getElementById('auth-msg').textContent = '';
+}
+
+async function authSubmit() {
+  const email    = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const msg      = document.getElementById('auth-msg');
+  if (!email || !password) { msg.textContent = 'Email et mot de passe requis.'; msg.className='auth-msg error'; return; }
+  msg.textContent = 'Chargement...'; msg.className='auth-msg';
+  if (authMode === 'login') {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) { msg.textContent = 'Identifiants incorrects.'; msg.className='auth-msg error'; }
+  } else {
+    const pseudo = document.getElementById('auth-pseudo').value.trim() || email.split('@')[0];
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { pseudo } } });
+    if (error) { msg.textContent = error.message; msg.className='auth-msg error'; }
+    else { msg.textContent = 'Compte créé ! Vérifie ton email puis connecte-toi.'; msg.className='auth-msg success'; switchTab('login'); }
+  }
+}
+
+async function authLogout() {
+  await supabase.auth.signOut();
+  currentUser = null;
+  state = { maps:{}, customEvents:[] };
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-layout').style.display = 'none';
+}
+
+// ── Chargement / Sauvegarde Supabase ─────────────────────────────────────
+async function loadFromSupabase() {
+  try {
+    const { data, error } = await supabase.from('tracker_data').select('data').eq('user_id', currentUser.id).single();
+    if (data && data.data) {
+      state = data.data;
+      if (!state.maps)         state.maps = {};
+      if (!state.customEvents) state.customEvents = [];
+    }
+  } catch(e) {}
+}
+
+async function saveToSupabase() {
+  if (!currentUser) return;
+  try {
+    await supabase.from('tracker_data').upsert({ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  } catch(e) {}
+}
+
+let state   = { maps:{}, customEvents:[] };
+let current = 'KX4';
+let filter  = 'all';
+
+// ─── Persistance ──────────────────────────────────────────────────────────────
+function savePseudo(val) {
+  try { localStorage.setItem('kacky-pseudo', val); } catch(e) {}
+}
+function getPseudo() {
+  if (currentUser && currentUser.user_metadata && currentUser.user_metadata.pseudo)
+    return currentUser.user_metadata.pseudo;
+  try { return localStorage.getItem('kacky-pseudo') || ''; } catch(e) { return ''; }
+}
+function loadPseudo() {
+  const p = getPseudo();
+  const el = document.getElementById('pseudo-input');
+  if (el && p) el.value = p;
+}
+async function loadState() {
+  // Charger depuis Supabase en priorité, sinon localStorage
+  if (currentUser) {
+    await loadFromSupabase();
+  } else {
+    try {
+      const r = localStorage.getItem('kacky-tracker-v2');
+      if (r) state = JSON.parse(r);
+      if (!state.maps)         state.maps = {};
+      if (!state.customEvents) state.customEvents = [];
+  } catch(e) {}
+  // Migration silencieuse KR4 → KX4 (renommage interne)
+  if (state.maps && state.maps['KR4'] && !state.maps['KX4']) {
+    state.maps['KX4'] = state.maps['KR4'];
+    delete state.maps['KR4'];
+    saveState();
+  }
+  // Migration silencieuse KK3 : ancienne numérotation #1→#50 → nouvelle #151→#200 (+ #0 reste)
+  (function migrateKK3() {
+    const kk3 = state.maps && state.maps['KK3'];
+    if (!kk3) return;
+    let migrated = false;
+    for (let i = 1; i <= 50; i++) {
+      const old = kk3[i];
+      if (!old) continue;
+      const newKey = i + 150; // 1→151, 2→152 ... 50→200
+      if (!kk3[newKey] || (!kk3[newKey].done && !kk3[newKey].fav && !kk3[newKey].note)) {
+        kk3[newKey] = old;
+      }
+      delete kk3[i];
+      migrated = true;
+    }
+    if (migrated) { state.maps['KK3'] = kk3; saveState(); }
+  })();
+  rebuildCustomNav(); updateAllBadges(); render();
+}
+function saveState() {
+  // Sauvegarde locale immédiate (fallback)
+  try { localStorage.setItem('kacky-tracker-v2', JSON.stringify(state)); } catch(e) {}
+  // Sauvegarde Supabase avec debounce 1s
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveToSupabase, 1000);
+}
+
+// ─── Export / Import JSON ─────────────────────────────────────────────────────
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {
+    href: url, download: `kacky-tracker-backup-${new Date().toISOString().slice(0,10)}.json`
+  });
+  a.click(); URL.revokeObjectURL(url);
+  showToast('✓ Sauvegarde exportée !', 'success');
+}
+function triggerImport() { document.getElementById('import-file').click(); }
+function importJSON(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported.maps) throw new Error('Format invalide');
+      // Fusionner intelligemment
+      for (const evId of Object.keys(imported.maps || {})) {
+        if (!state.maps[evId]) state.maps[evId] = {};
+        for (const [num, m] of Object.entries(imported.maps[evId] || {})) {
+          state.maps[evId][num] = m;
+        }
+      }
+      if (imported.customEvents) {
+        for (const ev of imported.customEvents) {
+          if (!state.customEvents.find(e => e.id === ev.id)) state.customEvents.push(ev);
+        }
+      }
+      saveState(); rebuildCustomNav(); updateAllBadges(); render();
+      showToast('✓ Sauvegarde importée avec succès !', 'success');
+    } catch(err) { showToast('❌ Fichier invalide : ' + err.message, 'error'); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// ─── Migration ancienne save ──────────────────────────────────────────────────
+function checkOldData() {
+  try {
+    if (localStorage.getItem('kr4-tracker')) {
+      const btn = document.getElementById('migrate-btn');
+      btn.style.display = ''; btn.style.color = '#fbbf24';
+      btn.style.borderColor = '#92400e'; btn.style.background = '#1a1000';
+    }
+  } catch(e) {}
+}
+function migrateOldData() {
+  try {
+    const raw = localStorage.getItem('kr4-tracker'); if (!raw) return;
+    const old = JSON.parse(raw); if (!old.maps) return;
+    if (!state.maps['KX4']) state.maps['KX4'] = {};
+    let count = 0;
+    for (const [numStr, d] of Object.entries(old.maps)) {
+      const num = parseInt(numStr); if (isNaN(num)) continue;
+      const ex = state.maps['KX4'][num] || {};
+      state.maps['KX4'][num] = { done:d.done??ex.done??false, fav:d.fav??ex.fav??false, clipUrl:d.clipUrl||ex.clipUrl||'', myClipUrl:d.myClipUrl||ex.myClipUrl||'', ytUrl:d.ytUrl||ex.ytUrl||'', thumbUrl:d.thumbUrl||ex.thumbUrl||'', note:d.note||ex.note||'' };
+      count++;
+    }
+    saveState(); updateBadge('KX4'); render();
+    document.getElementById('migrate-btn').style.display = 'none';
+    showToast(`✓ ${count} maps importées depuis l'ancienne sauvegarde !`, 'success');
+  } catch(e) { showToast('Erreur lors de l\'import.', 'error'); }
+}
+
+// ─── KK Thumbnails loader ─────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function getEvent(id)    { return BUILTIN[id] || state.customEvents.find(e=>e.id===id) || null; }
+function getMapsNums(id) { const ev=getEvent(id); if(!ev) return []; return ev.nums||range(ev.from,ev.to); }
+function getMap(evId, num) {
+  if (!state.maps[evId]) state.maps[evId]={};
+  return state.maps[evId][num]||{done:false,fav:false,clipUrl:'',myClipUrl:'',ytUrl:'',thumbUrl:'',note:''};
+}
+function setMap(evId, num, m) { if(!state.maps[evId]) state.maps[evId]={}; state.maps[evId][num]=m; }
+function cardClass(m)  { return m.fav?'fav':m.done?'done':'not-done'; }
+function statusClass(m){ return m.fav?'fav':m.done?'done':'not-done'; }
+function statusLabel(m){ return m.fav&&m.done?'⭐ Finie & Favori':m.fav?'⭐ Favori':m.done?'Finie':'Non finie'; }
+function thumbSrc(evId, num) {
+  const m=getMap(evId,num);
+  if (m.thumbUrl) return m.thumbUrl;
+  const ev=getEvent(evId);
+  if (ev?.thumb) return ev.thumb(num);
+  return null;
+}
+function esc(s){ return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+function switchEvent(id, btn) {
+  current=id;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('search').value=''; filter='all';
+  ['all','done','notdone','fav','notes'].forEach(k=>document.getElementById('f-'+k)?.classList.toggle('active',k==='all'));
+  document.getElementById('sort-select').value='num-asc';
+  const isHome = id==='HOME';
+  document.getElementById('toolbar').style.display = isHome ? 'none' : '';
+  applyBackground(id);
+  document.getElementById('progress-fill').style.width = '0%';
+  if (isHome) {
+    document.getElementById('page-title').textContent = 'Kacky Tracker';
+    document.getElementById('page-sub').textContent   = 'Vue globale de ta progression';
+    document.getElementById('stats').innerHTML        = '';
+    renderHome();
+    startParticles();
+    setTimeout(() => applyCascade('.event-card'), 50);
+  } else {
+    const ev=getEvent(id), nums=getMapsNums(id);
+    document.getElementById('page-title').textContent = ev?ev.label:id;
+    document.getElementById('page-sub').textContent   = ev?.sub||`${nums.length} maps · #${nums[0]}→#${nums[nums.length-1]}`;
+    render();
+  }
+}
+
+// ─── Page d'accueil / Stats globales ─────────────────────────────────────────
+function renderHome() {
+  const allIds = [...ALL_BUILTIN_IDS, ...state.customEvents.map(e=>e.id)];
+
+  // Stats globales
+  let totalMaps=0, totalDone=0, totalFavs=0;
+  for (const id of allIds) {
+    const nums=getMapsNums(id);
+    totalMaps += nums.length;
+    totalDone += nums.filter(n=>getMap(id,n).done).length;
+    totalFavs += nums.filter(n=>getMap(id,n).fav).length;
+  }
+  const pct = totalMaps ? Math.round(totalDone/totalMaps*100) : 0;
+
+  // Stats par jeu
+  const TM2020_IDS = ['KX1','KX2','KX3','KX4','KR1','KR2','KR3','KR4','KR5','KR6'];
+  const TMNF_IDS   = ['KK1','KK2','KK3','KK4','KK5','KK6','KK7','KK8','KK9','KK10'];
+  function gameStats(ids) {
+    let maps=0, done=0, favs=0;
+    for (const id of ids) {
+      const nums=getMapsNums(id);
+      maps += nums.length; done += nums.filter(n=>getMap(id,n).done).length; favs += nums.filter(n=>getMap(id,n).fav).length;
+    }
+    return { maps, done, favs, pct: maps ? Math.round(done/maps*100) : 0 };
+  }
+  const tm = gameStats(TM2020_IDS);
+  const kk = gameStats(TMNF_IDS);
+
+  const content = document.getElementById('page-content');
+  content.innerHTML = `
+  <div class="home-page">
+    <div class="home-title">Progression globale</div>
+    <div class="home-sub">${totalDone} maps finies sur ${totalMaps} au total</div>
+    <div class="global-summary">
+      <h2>Résumé général</h2>
+      <div class="global-bar-wrap"><div class="global-bar-fill" style="width:${pct}%"></div></div>
+      <div style="font-size:11px;color:#555;margin-bottom:14px">${pct}% de progression totale</div>
+      <div class="gs-row">
+        <div class="gs-stat"><div class="gs-num" style="color:#4ade80">${totalDone}<span style="color:#444;font-size:16px;font-weight:400"> / ${totalMaps}</span></div><div class="gs-lbl">Maps finies</div></div>
+        <div class="gs-stat"><div class="gs-num" style="color:#E24B4A">${totalMaps-totalDone}</div><div class="gs-lbl">Restantes</div></div>
+        <div class="gs-stat"><div class="gs-num" style="color:#fbbf24">${totalFavs}</div><div class="gs-lbl">Favoris</div></div>
+        <div class="gs-stat"><div class="gs-num" style="color:#888">${allIds.length}</div><div class="gs-lbl">Événements</div></div>
+      </div>
+      <div class="game-stats-grid">
+        <div class="game-stat-card tm2020">
+          <div class="game-stat-title">
+            <span style="width:8px;height:8px;border-radius:50%;background:#7c3aed;display:inline-block"></span>
+            Trackmania 2020
+          </div>
+          <div class="game-stat-bar-wrap"><div class="game-stat-bar-fill" style="width:${tm.pct}%;background:linear-gradient(90deg,#7c3aed,#a78bfa)"></div></div>
+          <div style="font-size:10px;color:#555;margin-bottom:10px">${tm.pct}% · KX + KR</div>
+          <div class="game-stat-nums">
+            <div><div class="game-stat-num" style="color:#4ade80">${tm.done}<span style="color:#444;font-size:14px;font-weight:400"> / ${tm.maps}</span></div><div class="game-stat-lbl">Finies</div></div>
+            <div><div class="game-stat-num" style="color:#E24B4A">${tm.maps-tm.done}</div><div class="game-stat-lbl">Restantes</div></div>
+            <div><div class="game-stat-num" style="color:#fbbf24">${tm.favs}</div><div class="game-stat-lbl">Favoris</div></div>
+            <div><div class="game-stat-num" style="color:#888">${tm.maps}</div><div class="game-stat-lbl">Total</div></div>
+          </div>
+        </div>
+        <div class="game-stat-card tmnf">
+          <div class="game-stat-title">
+            <span style="width:8px;height:8px;border-radius:50%;background:#2563eb;display:inline-block"></span>
+            Trackmania Nations Forever
+          </div>
+          <div class="game-stat-bar-wrap"><div class="game-stat-bar-fill" style="width:${kk.pct}%;background:linear-gradient(90deg,#2563eb,#60a5fa)"></div></div>
+          <div style="font-size:10px;color:#555;margin-bottom:10px">${kk.pct}% · KK</div>
+          <div class="game-stat-nums">
+            <div><div class="game-stat-num" style="color:#4ade80">${kk.done}<span style="color:#444;font-size:14px;font-weight:400"> / ${kk.maps}</span></div><div class="game-stat-lbl">Finies</div></div>
+            <div><div class="game-stat-num" style="color:#E24B4A">${kk.maps-kk.done}</div><div class="game-stat-lbl">Restantes</div></div>
+            <div><div class="game-stat-num" style="color:#fbbf24">${kk.favs}</div><div class="game-stat-lbl">Favoris</div></div>
+            <div><div class="game-stat-num" style="color:#888">${kk.maps}</div><div class="game-stat-lbl">Total</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="events-grid">
+      ${allIds.map(id=>{
+        const ev=getEvent(id); if(!ev) return '';
+        const nums=getMapsNums(id), tot=nums.length;
+        const done=nums.filter(n=>getMap(id,n).done).length;
+        const favs=nums.filter(n=>getMap(id,n).fav).length;
+        const p=tot?Math.round(done/tot*100):0;
+        return `<div class="event-card" onclick="switchEvent('${id}',document.querySelector('[data-event=\'${id}\']'))">
+          <div class="ec-name"><span style="width:8px;height:8px;border-radius:50%;background:${ev.color};display:inline-block;flex-shrink:0"></span>${ev.label}</div>
+          <div class="ec-sub">${ev.sub||''}</div>
+          <div class="ec-bar"><div class="ec-bar-fill" style="width:${p}%;background:${ev.color}"></div></div>
+          <div class="ec-counts">
+            <span class="ec-done">✓ ${done}<span style="color:#444;font-weight:400"> / ${tot}</span></span>
+            <span class="ec-fav">★ ${favs}</span>
+            <span class="ec-total">${p}% · ${tot} maps</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+// ─── Badges ───────────────────────────────────────────────────────────────────
+function updateBadge(id) {
+  const el=document.getElementById('badge-'+id); if(!el) return;
+  const nums=getMapsNums(id);
+  el.textContent=`${nums.filter(n=>getMap(id,n).done).length}/${nums.length}`;
+}
+function updateAllBadges() {
+  Object.keys(BUILTIN).forEach(updateBadge);
+  state.customEvents.forEach(e=>updateBadge(e.id));
+}
+
+// ─── Interactions cartes ──────────────────────────────────────────────────────
+function toggleDone(num,e) {
+  e.stopPropagation();
+  const m={...getMap(current,num)}; m.done=!m.done;
+  setMap(current,num,m); saveState(); updateCardDOM(num); updateStats(); updateBadge(current);
+}
+function toggleFav(num,e) {
+  e.stopPropagation();
+  const m={...getMap(current,num)}; m.fav=!m.fav;
+  setMap(current,num,m); saveState(); updateCardDOM(num); updateStats(); updateBadge(current);
+}
+function updateCardDOM(num) {
+  const m=getMap(current,num), card=document.querySelector(`[data-card="${num}"]`); if(!card) return;
+  card.className=`map-card ${cardClass(m)}`;
+  const chk=card.querySelector('.done-check'); if(chk){chk.className=`done-check ${m.done?'done':'not-done'}`;chk.textContent=m.done?'✓':'✕';}
+  const fab=card.querySelector('.fav-btn'); if(fab) fab.classList.toggle('active',m.fav);
+  const st=card.querySelector('.map-status'); if(st){st.className=`map-status ${statusClass(m)}`;st.textContent=statusLabel(m);}
+  const nd=card.querySelector('.note-dot'); if(nd) nd.style.display=m.note?'':'none';
+  const nb=card.querySelector('.note-btn'); if(nb) nb.classList.toggle('has-note',!!m.note);
+  refreshClipBtn(card,num,m);
+}
+function refreshClipBtn(card,num,m) {
+  const btn=card.querySelector('.clip-btn'); if(!btn) return;
+  const clip=m.myClipUrl||m.clipUrl;
+  btn.textContent=m.myClipUrl?'🎬 Mon clip':m.clipUrl?'🎬 Clip':'+Clip';
+  btn.onclick=ev=>{ev.stopPropagation();clip?openLink(clip):openModal(num);};
+}
+function updateStats() {
+  if (current==='HOME') return;
+  const nums=getMapsNums(current), total=nums.length;
+  const done=nums.filter(n=>getMap(current,n).done).length;
+  const favs=nums.filter(n=>getMap(current,n).fav).length;
+  document.getElementById('stats').innerHTML=`
+    <span class="stat-pill stat-done">${done}/${total} finies</span>
+    <span class="stat-pill stat-fav">${favs} favoris</span>`;
+  document.getElementById('progress-fill').style.width=(total?done/total*100:0)+'%';
+}
+function setFilter(f) {
+  filter=f;
+  ['all','done','notdone','fav','notes'].forEach(k=>document.getElementById('f-'+k)?.classList.toggle('active',k===f));
+  render();
+}
+
+// ─── Modal note ───────────────────────────────────────────────────────────────
+function openNoteModal(num, e) {
+  e.stopPropagation();
+  const m=getMap(current,num);
+  document.getElementById('modal-container').innerHTML=`
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h2>📝 Notes — #${num}</h2>
+        <label>Tips, strats, infos à retenir</label>
+        <textarea id="note-text" placeholder="Ex: Utiliser le bug de la rampe au virage 3, timing critique à 2.4s…">${esc(m.note||'')}</textarea>
+        <div class="modal-btns">
+          <button class="btn primary" onclick="saveNote(${num})">Enregistrer</button>
+          ${m.note ? `<button class="btn" style="color:#E24B4A" onclick="clearNote(${num})">Effacer</button>` : ''}
+          <button class="btn" onclick="closeModal()">Annuler</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(()=>document.getElementById('note-text')?.focus(),50);
+}
+function saveNote(num) {
+  const m={...getMap(current,num)};
+  m.note=document.getElementById('note-text').value.trim();
+  setMap(current,num,m); saveState(); closeModal(); updateCardDOM(num);
+  showToast(m.note?'📝 Note enregistrée':'📝 Note effacée', 'info');
+}
+function clearNote(num) {
+  const m={...getMap(current,num)}; m.note='';
+  setMap(current,num,m); saveState(); closeModal(); updateCardDOM(num);
+  showToast('📝 Note effacée','info');
+}
+
+// ─── Modal clip / miniature ───────────────────────────────────────────────────
+function openModal(num) {
+  const m=getMap(current,num), ev=getEvent(current);
+  document.getElementById('modal-container').innerHTML=`
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h2>${ev?ev.label:current} #${num}</h2>
+        <label>Clip communauté Discord</label>
+        <input id="clip-community" type="url" placeholder="https://..." value="${esc(m.clipUrl)}">
+        <label>Mon clip finish</label>
+        <input id="clip-mine" type="url" placeholder="https://..." value="${esc(m.myClipUrl)}">
+        <label>Clip YouTube</label>
+        <input id="clip-yt" type="url" placeholder="https://youtube.com/watch?v=..." value="${esc(m.ytUrl||'')}" oninput="previewYT(this.value)">
+        <div id="yt-preview" class="yt-preview" onclick="openYTLink()"></div>
+        <label>Miniature personnalisée</label>
+        <input id="thumb-url" type="url" placeholder="https://..." value="${m.thumbUrl&&!m.thumbUrl.startsWith('data:')?esc(m.thumbUrl):''}" oninput="previewThumb(this.value)">
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+          <label style="margin:0;cursor:pointer;font-size:12px;padding:5px 10px;background:#222;border:1px solid #3a3a3a;border-radius:6px;color:#bbb">
+            📁 Importer fichier<input type="file" accept="image/*" style="display:none" onchange="importThumb(this)">
+          </label>
+          <span style="font-size:11px;color:#555">JPG PNG WebP</span>
+        </div>
+        <img id="thumb-preview" class="thumb-preview" src="" alt="aperçu">
+        <div class="modal-btns">
+          <button class="btn primary" onclick="saveModal(${num})">Enregistrer</button>
+          <button class="btn" onclick="closeModal()">Annuler</button>
+        </div>
+      </div>
+    </div>`;
+  if(m.thumbUrl){const p=document.getElementById('thumb-preview');p.src=m.thumbUrl;p.style.display='block';}
+  if(m.ytUrl){previewYT(m.ytUrl);}
+}
+function closeModal(){ document.getElementById('modal-container').innerHTML=''; }
+let _currentYTUrl = '';
+function getYTId(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('?')[0];
+    if (u.hostname.includes('youtube.com')) return u.searchParams.get('v');
+  } catch(e) {}
+  return null;
+}
+function previewYT(url) {
+  _currentYTUrl = url;
+  const div = document.getElementById('yt-preview');
+  if (!div) return;
+  const id = getYTId(url);
+  if (id) {
+    div.style.display = 'block';
+    const img = document.createElement('img');
+    img.src = 'https://img.youtube.com/vi/' + id + '/maxresdefault.jpg';
+    img.alt = 'YouTube preview';
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.objectFit = 'cover';
+    img.style.display = 'block';
+    img.onerror = function() { this.src = 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg'; };
+    const overlay = document.createElement('div');
+    overlay.className = 'yt-play';
+    overlay.innerHTML = '<div class="yt-play-btn">&#9654;</div>';
+    div.innerHTML = '';
+    div.appendChild(img);
+    div.appendChild(overlay);
+  } else {
+    div.style.display = 'none';
+    div.innerHTML = '';
+  }
+}
+function openYTLink() {
+  const url = document.getElementById('clip-yt')?.value.trim() || _currentYTUrl;
+  if (url) window.open(url, '_blank', 'noopener');
+}
+function previewThumb(url){const p=document.getElementById('thumb-preview');if(url){p.src=url;p.style.display='block';p.dataset.dataurl='';}else p.style.display='none';}
+function importThumb(input){
+  if(!input.files[0]) return;
+  const r=new FileReader();
+  r.onload=e=>{const p=document.getElementById('thumb-preview');document.getElementById('thumb-url').value='';p.src=e.target.result;p.style.display='block';p.dataset.dataurl=e.target.result;};
+  r.readAsDataURL(input.files[0]);
+}
+function saveModal(num){
+  const m={...getMap(current,num)};
+  m.clipUrl=document.getElementById('clip-community').value.trim();
+  m.myClipUrl=document.getElementById('clip-mine').value.trim();
+  m.ytUrl=document.getElementById('clip-yt').value.trim();
+  const prev=document.getElementById('thumb-preview');
+  const durl=prev.dataset.dataurl, urlVal=document.getElementById('thumb-url').value.trim();
+  if(durl) m.thumbUrl=durl; else if(urlVal) m.thumbUrl=urlVal;
+  setMap(current,num,m); saveState(); closeModal();
+  const card=document.querySelector(`[data-card="${num}"]`);
+  if(card){
+    const old=card.querySelector('.map-thumb,.map-thumb-placeholder'),src=thumbSrc(current,num);
+    if(src&&old){const img=Object.assign(document.createElement('img'),{className:'map-thumb',src,alt:`#${num}`,loading:'lazy'});old.replaceWith(img);}
+    refreshClipBtn(card,num,m);
+  }
+}
+
+// ─── Modal ajout événement ────────────────────────────────────────────────────
+function openAddEventModal(){
+  document.getElementById('modal-container').innerHTML=`
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h2>➕ Ajouter un événement</h2>
+        <label>Nom</label><input id="ev-label" type="text" placeholder="ex: Kacky Remixed 5">
+        <label>Abréviation</label><input id="ev-short" type="text" placeholder="ex: KR5" maxlength="8">
+        <label>Numérotation</label>
+        <div class="form-row">
+          <div><label style="margin-top:0">De</label><input id="ev-from" type="number" placeholder="301"></div>
+          <div><label style="margin-top:0">À</label><input id="ev-to" type="number" placeholder="400"></div>
+        </div>
+        <p class="hint">Supporte négatifs et décroissants.</p>
+        <label>Couleur</label><input id="ev-color" type="text" placeholder="#F59E0B" value="#10b981">
+        <div class="modal-btns">
+          <button class="btn primary" onclick="saveNewEvent()">Créer</button>
+          <button class="btn" onclick="closeModal()">Annuler</button>
+        </div>
+      </div>
+    </div>`;
+}
+function saveNewEvent(){
+  const label=document.getElementById('ev-label').value.trim();
+  const short=document.getElementById('ev-short').value.trim();
+  const from=parseInt(document.getElementById('ev-from').value);
+  const to=parseInt(document.getElementById('ev-to').value);
+  const color=document.getElementById('ev-color').value.trim()||'#10b981';
+  if(!label||!short) return alert('Nom et abréviation requis.');
+  if(isNaN(from)||isNaN(to)) return alert('Numérotation invalide.');
+  const id='custom_'+Date.now();
+  state.customEvents.push({id,label,short,color,from,to,nums:range(from,to)});
+  saveState(); closeModal(); rebuildCustomNav(); updateBadge(id);
+  switchEvent(id,document.querySelector(`[data-event="${id}"]`));
+}
+function deleteCustomEvent(id){
+  if(!confirm('Supprimer cet événement ?')) return;
+  state.customEvents=state.customEvents.filter(e=>e.id!==id);
+  delete state.maps[id]; saveState(); rebuildCustomNav();
+  if(current===id) switchEvent('KX4',document.querySelector('[data-event="KX4"]'));
+}
+function rebuildCustomNav(){
+  const list=document.getElementById('custom-nav-list'),sec=document.getElementById('custom-section');
+  if(!state.customEvents.length){list.innerHTML='';sec.style.display='none';return;}
+  sec.style.display='';
+  list.innerHTML=state.customEvents.map(ev=>`
+    <button class="nav-btn nav-btn-custom ${current===ev.id?'active':''}" data-event="${ev.id}" onclick="switchEvent('${ev.id}',this)">
+      <span class="nav-dot" style="background:${ev.color}"></span>${ev.short}
+      <span class="badge" id="badge-${ev.id}">—</span>
+      <button class="del-btn" onclick="event.stopPropagation();deleteCustomEvent('${ev.id}')">✕</button>
+    </button>`).join('');
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg,type=''){
+  clearTimeout(toastTimer);
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast '+(type||''); t.classList.add('show');
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// ─── Tri ──────────────────────────────────────────────────────────────────────
+function sortedNums(nums) {
+  const sort = document.getElementById('sort-select').value;
+  const arr  = [...nums];
+  if (sort==='num-asc')        return arr; // déjà dans l'ordre de range()
+  if (sort==='num-desc')       return arr.reverse();
+  if (sort==='done-first')     return arr.sort((a,b)=>{ const ma=getMap(current,a),mb=getMap(current,b); return (mb.done?1:0)-(ma.done?1:0)||a-b; });
+  if (sort==='notdone-first')  return arr.sort((a,b)=>{ const ma=getMap(current,a),mb=getMap(current,b); return (ma.done?1:0)-(mb.done?1:0)||a-b; });
+  if (sort==='fav-first')      return arr.sort((a,b)=>{ const ma=getMap(current,a),mb=getMap(current,b); return (mb.fav?1:0)-(ma.fav?1:0)||a-b; });
+  if (sort==='notes-first')    return arr.sort((a,b)=>{ const ma=getMap(current,a),mb=getMap(current,b); return (mb.note?1:0)-(ma.note?1:0)||a-b; });
+  return arr;
+}
+
+// ─── Rendu grille ─────────────────────────────────────────────────────────────
+function render(){
+  if (current==='HOME') { renderHome(); return; }
+  const q=document.getElementById('search').value.toLowerCase();
+  updateStats();
+  const nums=getMapsNums(current);
+  let filtered=nums.filter(n=>{
+    const m=getMap(current,n);
+    if(q&&!(''+n).includes(q)) return false;
+    if(filter==='done')    return m.done;
+    if(filter==='notdone') return !m.done;
+    if(filter==='fav')     return m.fav;
+    if(filter==='notes')   return !!m.note;
+    return true;
+  });
+  filtered = sortedNums(filtered);
+  const isKK=KK_IDS.includes(current);
+  const content=document.getElementById('page-content');
+
+  // ── Event summary card ──
+  const ev       = getEvent(current);
+  const allNums  = getMapsNums(current);
+  const totMaps  = allNums.length;
+  const totDone  = allNums.filter(n=>getMap(current,n).done).length;
+  const totFavs  = allNums.filter(n=>getMap(current,n).fav).length;
+  const pct      = totMaps ? Math.round(totDone/totMaps*100) : 0;
+  const evColor  = ev ? ev.color : '#888';
+  const summaryHTML = '<div class="event-summary" style="border-color:' + evColor + '33">'
+    + '<style>.event-summary::before{background:radial-gradient(ellipse at 0% 0%,' + evColor + ',transparent 70%)}</style>'
+    + '<div class="event-summary-title">' + (ev ? ev.label : current) + ' — Résumé</div>'
+    + '<div class="event-summary-row">'
+    + '<div class="event-summary-stat"><div class="event-summary-num" style="color:#4ade80">' + totDone + '<span style="color:#333;font-size:16px;font-weight:400"> / ' + totMaps + '</span></div><div class="event-summary-lbl">Maps finies</div></div>'
+    + '<div class="event-summary-stat"><div class="event-summary-num" style="color:#E24B4A">' + (totMaps-totDone) + '</div><div class="event-summary-lbl">Restantes</div></div>'
+    + '<div class="event-summary-stat"><div class="event-summary-num" style="color:#F59E0B">' + totFavs + '</div><div class="event-summary-lbl">Favoris</div></div>'
+    + '<div class="event-summary-stat"><div class="event-summary-num" style="color:#888">' + pct + '%</div><div class="event-summary-lbl">Progression</div></div>'
+    + '</div>'
+    + '<div class="event-summary-bar-wrap"><div class="event-summary-bar-fill" style="width:' + pct + '%;background:linear-gradient(90deg,' + evColor + ',' + evColor + 'aa)"></div></div>'
+    + '</div>';
+
+  if(!filtered.length){content.innerHTML=summaryHTML+'<div class="grid"><div class="empty">Aucune map trouvée.</div></div>';return;}
+  content.innerHTML=summaryHTML+'<div class="grid" id="grid">'+filtered.map(num=>{
+    const m=getMap(current,num),src=thumbSrc(current,num);
+    const clip=m.myClipUrl||m.clipUrl;
+    const clipLbl=m.myClipUrl?'🎬 Clip':m.clipUrl?'🎬 Clip':'+Clip';
+    const clipAct=clip?`openLink('${clip}')`:`openModal(${num})`;
+    const thumbHtml=src
+      ?`<img class="map-thumb" src="${esc(src)}" alt="#${num}" loading="lazy" onerror="this.outerHTML='<div class=\\'map-thumb-placeholder\\'>#${num}</div>'">`
+      :`<div class="map-thumb-placeholder"><span>#${num}</span></div>`;
+    return `<div class="map-card ${cardClass(m)}" data-card="${num}" onclick="toggleDone(${num},event)" title="Clic = finie/non finie">
+      ${thumbHtml}
+      <div class="done-check ${m.done?'done':'not-done'}">${m.done?'✓':'✕'}</div>
+      ${m.note?'<div class="note-dot"></div>':''}
+      <button class="fav-btn ${m.fav?'active':''}" onclick="toggleFav(${num},event)">★</button>
+      <div class="map-info"><div class="map-num">#${num}</div><div class="map-status ${statusClass(m)}">${statusLabel(m)}</div></div>
+      <div class="card-actions">
+        <button class="clip-btn" onclick="event.stopPropagation();${clipAct}">${clipLbl}</button>
+        <button class="note-btn ${m.note?'has-note':''}" onclick="openNoteModal(${num},event)" title="${m.note?'Voir/modifier note':'Ajouter une note'}">📝</button>
+        <button class="edit-btn" onclick="event.stopPropagation();openModal(${num})" title="Modifier">✏️</button>
+      </div>
+    </div>`;
+  }).join('')+'</div>';
+  setTimeout(() => applyCascade('.map-card'), 10);
+}
+
+function shareProgression() {
+  const isHome = current === 'HOME';
+  const ev = getEvent(current);
+  const canvas = document.createElement('canvas');
+  canvas.width = 900; canvas.height = isHome ? 560 : 440;
+  const ctx = canvas.getContext('2d');
+
+  // Stats selon le contexte
+  const allIds = [...ALL_BUILTIN_IDS, ...state.customEvents.map(e=>e.id)];
+  const TM2020 = ['KX1','KX2','KX3','KX4','KR1','KR2','KR3','KR4','KR5','KR6'];
+  const TMNF   = ['KK1','KK2','KK3','KK4','KK5','KK6','KK7','KK8','KK9','KK10'];
+  function gs(ids) {
+    let maps=0, done=0, favs=0, notes=0;
+    ids.forEach(id=>{ const n=getMapsNums(id); maps+=n.length; done+=n.filter(x=>getMap(id,x).done).length; favs+=n.filter(x=>getMap(id,x).fav).length; notes+=n.filter(x=>getMap(id,x).note).length; });
+    return {maps, done, favs, notes, pct: maps?Math.round(done/maps*100):0};
+  }
+
+  const evColor = ev ? ev.color : '#1D9E75';
+
+  // ── Fond
+  const bg = ctx.createLinearGradient(0,0,900,canvas.height);
+  bg.addColorStop(0,'#12121f'); bg.addColorStop(1,'#0f0f0f');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,900,canvas.height);
+
+  // Accent radial couleur event
+  const grd = ctx.createRadialGradient(0,0,0,0,0,500);
+  grd.addColorStop(0, evColor+'30'); grd.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=grd; ctx.fillRect(0,0,900,canvas.height);
+
+  // ── Header
+  ctx.fillStyle='#fff';
+  ctx.font='bold 28px Barlow, system-ui, sans-serif';
+  ctx.fillText('KACKY TRACKER', 40, 56);
+  ctx.fillStyle='#555';
+  ctx.font='14px Barlow, system-ui, sans-serif';
+  const pseudo = getPseudo() || 'Anonyme';
+  const subtitle = isHome ? 'Progression globale — ' + pseudo : (ev ? ev.label + ' — ' + pseudo : current + ' — ' + pseudo);
+  ctx.fillText(subtitle, 40, 80);
+
+  ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(40,100); ctx.lineTo(860,100); ctx.stroke();
+
+  if (isHome) {
+    // ── Mode accueil : stats globales + TM2020 + TMNF
+    const total = gs(allIds);
+    const tm    = gs(TM2020);
+    const kk    = gs(TMNF);
+
+    ctx.fillStyle='#4ade80';
+    ctx.font='bold 72px Barlow, system-ui, sans-serif';
+    ctx.fillText(total.pct+'%', 40, 190);
+    ctx.fillStyle='#888';
+    ctx.font='16px Barlow, system-ui, sans-serif';
+    ctx.fillText('de progression globale', 40, 215);
+    ctx.fillStyle='#555';
+    ctx.font='13px Barlow, system-ui, sans-serif';
+    ctx.fillText(total.done + ' / ' + total.maps + ' maps finies', 40, 240);
+
+    const barX=40,barY=260,barW=820,barH=10;
+    ctx.fillStyle='#1e1e1e'; roundRect(ctx,barX,barY,barW,barH,5);
+    const pg=ctx.createLinearGradient(barX,0,barX+barW,0);
+    pg.addColorStop(0,'#1D9E75'); pg.addColorStop(1,'#4ade80');
+    ctx.fillStyle=pg; roundRect(ctx,barX,barY,Math.max(8,barW*total.pct/100),barH,5);
+
+    drawGameCard(ctx,40, 300,390,200,'Trackmania 2020','KX + KR',tm,'#7c3aed','#a78bfa');
+    drawGameCard(ctx,470,300,390,200,'TM Nations Forever','KK',   kk,'#2563eb','#60a5fa');
+
+  } else {
+    // ── Mode event : stats de l'event en cours
+    const st = gs([current]);
+    const nums = getMapsNums(current);
+
+    // Grand pourcentage
+    ctx.fillStyle = evColor;
+    ctx.font='bold 80px Barlow, system-ui, sans-serif';
+    ctx.fillText(st.pct+'%', 40, 200);
+    ctx.fillStyle='#888';
+    ctx.font='16px Barlow, system-ui, sans-serif';
+    ctx.fillText('de progression', 40, 228);
+
+    // Barre
+    const barX=40,barY=250,barW=820,barH=10;
+    ctx.fillStyle='#1e1e1e'; roundRect(ctx,barX,barY,barW,barH,5);
+    const pg=ctx.createLinearGradient(barX,0,barX+barW,0);
+    pg.addColorStop(0,evColor); pg.addColorStop(1,evColor+'88');
+    ctx.fillStyle=pg; roundRect(ctx,barX,barY,Math.max(8,barW*st.pct/100),barH,5);
+
+    // 4 stats en ligne
+    const stats4 = [
+      {val: st.done+' / '+st.maps, lbl:'Maps finies', col:'#4ade80'},
+      {val: st.maps-st.done,       lbl:'Restantes',   col:'#E24B4A'},
+      {val: st.favs,               lbl:'Favoris',     col:'#F59E0B'},
+      {val: st.notes,              lbl:'Notes',       col:'#a78bfa'},
+    ];
+    const cardW = 185, cardX0 = 40, cardY = 290;
+    stats4.forEach(function(s, i) {
+      const cx = cardX0 + i*(cardW+15);
+      ctx.fillStyle='#161616'; roundRect(ctx,cx,cardY,cardW,110,8);
+      ctx.strokeStyle=s.col+'44'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.roundRect(cx,cardY,cardW,110,8); ctx.stroke();
+      ctx.fillStyle=s.col;
+      ctx.font='bold 34px Barlow, system-ui, sans-serif';
+      ctx.fillText(s.val, cx+16, cardY+52);
+      ctx.fillStyle='#555';
+      ctx.font='12px Barlow, system-ui, sans-serif';
+      ctx.fillText(s.lbl, cx+16, cardY+76);
+    });
+  }
+
+  // ── Footer
+  ctx.fillStyle='#333';
+  ctx.font='12px Barlow, system-ui, sans-serif';
+  ctx.fillText('kacky.gg  •  ' + new Date().toLocaleDateString('fr-FR'), 40, canvas.height-20);
+
+  const link=document.createElement('a');
+  link.download='kacky-progression'+(isHome?'':'-'+current)+'.png';
+  link.href=canvas.toDataURL('image/png');
+  link.click();
+  showToast('📸 Image téléchargée !','success');
+}
+function drawGameCard(ctx, x, y, w, h, title, sub, stats, col1, col2) {
+  ctx.fillStyle='#161616'; roundRect(ctx,x,y,w,h,10);
+  ctx.strokeStyle=col1; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,10); ctx.stroke();
+  const grd=ctx.createRadialGradient(x,y,0,x,y,w*0.8);
+  grd.addColorStop(0,col1+'28'); grd.addColorStop(1,'transparent');
+  ctx.fillStyle=grd; ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='#fff';
+  ctx.font='bold 15px Barlow, system-ui, sans-serif';
+  ctx.fillText(title, x+18, y+32);
+  ctx.fillStyle='#555';
+  ctx.font='12px Barlow, system-ui, sans-serif';
+  ctx.fillText(sub, x+18, y+52);
+  ctx.fillStyle=col2;
+  ctx.font='bold 52px Barlow, system-ui, sans-serif';
+  ctx.fillText(stats.pct+'%', x+18, y+118);
+  ctx.fillStyle='#4ade80';
+  ctx.font='bold 18px Barlow, system-ui, sans-serif';
+  ctx.fillText('✓ '+stats.done, x+18, y+148);
+  ctx.fillStyle='#555';
+  ctx.font='13px Barlow, system-ui, sans-serif';
+  ctx.fillText('/ '+stats.maps+' maps', x+18, y+168);
+  const bx=x+18,by=y+180,bw=w-36,bh=6;
+  ctx.fillStyle='#222'; roundRect(ctx,bx,by,bw,bh,3);
+  const pg=ctx.createLinearGradient(bx,0,bx+bw,0);
+  pg.addColorStop(0,col1); pg.addColorStop(1,col2);
+  ctx.fillStyle=pg; roundRect(ctx,bx,by,Math.max(6,bw*stats.pct/100),bh,3);
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+}
+
+function openLink(url){window.open(url,'_blank','noopener');}
+
+// ── Mode focus ────────────────────────────────────────────────────────────
+let focusMode = false;
+function toggleFocus() {
+  focusMode = !focusMode;
+  const sidebar = document.querySelector('.sidebar');
+  const btn     = document.getElementById('focus-btn');
+  const canvas  = document.getElementById('particles-canvas');
+  sidebar.classList.toggle('collapsed', focusMode);
+  btn.classList.toggle('active', focusMode);
+  btn.title     = focusMode ? 'Afficher la sidebar' : 'Mode focus';
+  btn.innerHTML = '⇔';
+  btn.style.left = focusMode ? '10px' : '178px';
+  if (canvas) canvas.style.left = focusMode ? '0' : '215px';
+}
+
+// ── Particules ────────────────────────────────────────────────────────────
+let particlesActive = false;
+let particlesRAF    = null;
+
+function startParticles() {
+  const canvas = document.getElementById('particles-canvas');
+  if (!canvas) return;
+  canvas.classList.add('visible');
+  particlesActive = true;
+
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  const COUNT = 55;
+
+  function resize() {
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < COUNT; i++) {
+    particles.push({
+      x:     Math.random() * canvas.width,
+      y:     Math.random() * canvas.height,
+      r:     Math.random() * 1.5 + 0.4,
+      dx:    (Math.random() - 0.5) * 0.25,
+      dy:    (Math.random() - 0.5) * 0.25,
+      alpha: Math.random() * 0.35 + 0.05,
+    });
+  }
+
+  function draw() {
+    if (!particlesActive) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of particles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(100,120,255,${p.alpha})`;
+      ctx.fill();
+      p.x += p.dx;
+      p.y += p.dy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width)  p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+    }
+    particlesRAF = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function stopParticles() {
+  particlesActive = false;
+  if (particlesRAF) { cancelAnimationFrame(particlesRAF); particlesRAF = null; }
+  const canvas = document.getElementById('particles-canvas');
+  if (canvas) canvas.classList.remove('visible');
+}
+
+// ── Cascade animation ─────────────────────────────────────────────────────
+function applyCascade(selector) {
+  const items = document.querySelectorAll(selector);
+  items.forEach((el, i) => {
+    el.style.animationDelay = `${i * 40}ms`;
+  });
+}
+
+// ── Initialisation avec auth Supabase ────────────────────────────────────
+supabase.auth.onAuthStateChange(async (event, session) => {
+  if (session && session.user) {
+    currentUser = session.user;
+    // Afficher l'app
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-layout').style.display = '';
+    // Afficher email/pseudo dans sidebar
+    const meta = session.user.user_metadata;
+    const displayName = (meta && meta.pseudo) ? meta.pseudo : session.user.email;
+    const el = document.getElementById('user-email-display');
+    if (el) el.textContent = displayName;
+    // Pré-remplir le champ pseudo
+    if (meta && meta.pseudo) {
+      const pi = document.getElementById('pseudo-input');
+      if (pi) pi.value = meta.pseudo;
+    }
+    await loadState();
+    loadPseudo();
+    startParticles();
+    switchEvent('HOME', document.querySelector('[data-event="HOME"]'));
+  } else {
+    currentUser = null;
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app-layout').style.display = 'none';
+  }
+});
+</script>
+</div><!-- end app-layout -->
+</body>
+</html>
