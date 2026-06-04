@@ -662,20 +662,38 @@ async function authLogout() {
 // ── Chargement / Sauvegarde Supabase ─────────────────────────────────────
 async function loadFromSupabase() {
   try {
-    const { data, error } = await _sb.from('tracker_data').select('data').eq('user_id', currentUser.id).single();
+    const { data, error } = await _sb.from('tracker_data')
+      .select('data')
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+    if (error) { console.error('Load error:', error); return; }
     if (data && data.data) {
       state = data.data;
       if (!state.maps)         state.maps = {};
       if (!state.customEvents) state.customEvents = [];
+      console.log('Données chargées depuis Supabase');
+    } else {
+      console.log('Aucune donnée en base, démarrage vide');
     }
-  } catch(e) {}
+  } catch(e) { console.error('loadFromSupabase exception:', e); }
 }
 
 async function saveToSupabase() {
   if (!currentUser) return;
   try {
-    await _sb.from('tracker_data').upsert({ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-  } catch(e) {}
+    const { error } = await _sb.from('tracker_data').upsert(
+      { user_id: currentUser.id, data: state, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    );
+    if (error) { console.error('Save error:', error); }
+    else { console.log('Données sauvegardées dans Supabase'); }
+  } catch(e) { console.error('saveToSupabase exception:', e); }
+}
+
+// Sauvegarde immédiate (sans debounce) pour les actions critiques
+async function saveNow() {
+  if (saveTimeout) { clearTimeout(saveTimeout); saveTimeout = null; }
+  await saveToSupabase();
 }
 
 let state   = { maps:{}, customEvents:[] };
@@ -965,12 +983,12 @@ function updateAllBadges() {
 function toggleDone(num,e) {
   e.stopPropagation();
   const m={...getMap(current,num)}; m.done=!m.done;
-  setMap(current,num,m); saveState(); updateCardDOM(num); updateStats(); updateBadge(current);
+  setMap(current,num,m); saveState(); saveNow(); updateCardDOM(num); updateStats(); updateBadge(current);
 }
 function toggleFav(num,e) {
   e.stopPropagation();
   const m={...getMap(current,num)}; m.fav=!m.fav;
-  setMap(current,num,m); saveState(); updateCardDOM(num); updateStats(); updateBadge(current);
+  setMap(current,num,m); saveState(); saveNow(); updateCardDOM(num); updateStats(); updateBadge(current);
 }
 function updateCardDOM(num) {
   const m=getMap(current,num), card=document.querySelector(`[data-card="${num}"]`); if(!card) return;
