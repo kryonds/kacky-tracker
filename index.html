@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kacky Tracker</title>
 <style>
@@ -619,7 +619,7 @@ const ALL_BUILTIN_IDS = ['KX1','KX2','KX3','KX4',...KR_IDS,...KK_IDS];
 // ── Supabase ─────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://anoyoyrzyapyrhsqybkw.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFub3lveXJ6eWFweXJoc3F5Ymt3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1Njk2ODUsImV4cCI6MjA5NjE0NTY4NX0.nWnSXrw_eCluO4pvwKoqjmjTAtwANnAqnmYcnS-vaY8';
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 let saveTimeout = null;
 
@@ -641,18 +641,18 @@ async function authSubmit() {
   if (!email || !password) { msg.textContent = 'Email et mot de passe requis.'; msg.className='auth-msg error'; return; }
   msg.textContent = 'Chargement...'; msg.className='auth-msg';
   if (authMode === 'login') {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await _sb.auth.signInWithPassword({ email, password });
     if (error) { msg.textContent = 'Identifiants incorrects.'; msg.className='auth-msg error'; }
   } else {
     const pseudo = document.getElementById('auth-pseudo').value.trim() || email.split('@')[0];
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { pseudo } } });
+    const { error } = await _sb.auth.signUp({ email, password, options: { data: { pseudo } } });
     if (error) { msg.textContent = error.message; msg.className='auth-msg error'; }
     else { msg.textContent = 'Compte créé ! Vérifie ton email puis connecte-toi.'; msg.className='auth-msg success'; switchTab('login'); }
   }
 }
 
 async function authLogout() {
-  await supabase.auth.signOut();
+  await _sb.auth.signOut();
   currentUser = null;
   state = { maps:{}, customEvents:[] };
   document.getElementById('auth-screen').style.display = 'flex';
@@ -662,7 +662,7 @@ async function authLogout() {
 // ── Chargement / Sauvegarde Supabase ─────────────────────────────────────
 async function loadFromSupabase() {
   try {
-    const { data, error } = await supabase.from('tracker_data').select('data').eq('user_id', currentUser.id).single();
+    const { data, error } = await _sb.from('tracker_data').select('data').eq('user_id', currentUser.id).single();
     if (data && data.data) {
       state = data.data;
       if (!state.maps)         state.maps = {};
@@ -674,7 +674,7 @@ async function loadFromSupabase() {
 async function saveToSupabase() {
   if (!currentUser) return;
   try {
-    await supabase.from('tracker_data').upsert({ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    await _sb.from('tracker_data').upsert({ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
   } catch(e) {}
 }
 
@@ -1510,7 +1510,7 @@ function applyCascade(selector) {
 }
 
 // ── Initialisation avec auth Supabase ────────────────────────────────────
-supabase.auth.onAuthStateChange(async (event, session) => {
+_sb.auth.onAuthStateChange(async (event, session) => {
   if (session && session.user) {
     currentUser = session.user;
     // Afficher l'app
@@ -1536,6 +1536,7 @@ supabase.auth.onAuthStateChange(async (event, session) => {
     document.getElementById('app-layout').style.display = 'none';
   }
 });
+}
 </script>
 </div><!-- end app-layout -->
 </body>
