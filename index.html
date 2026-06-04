@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kacky Tracker</title>
 <style>
@@ -618,12 +618,15 @@ const ALL_BUILTIN_IDS = ['KX1','KX2','KX3','KX4',...KR_IDS,...KK_IDS];
 // ─── État ─────────────────────────────────────────────────────────────────────
 // ── Supabase ─────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://anoyoyrzyapyrhsqybkw.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_1BEciiVI2jSL_75w4MkqHw_I1t3_MWf';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFub3lveXJ6eWFweXJoc3F5Ymt3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1Njk2ODUsImV4cCI6MjA5NjE0NTY4NX0.nWnSXrw_eCluO4pvwKoqjmjTAtwANnAqnmYcnS-vaY8';
 let _sb = null;
-function getSB() {
-  if (!_sb) _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+async function initSB() {
+  if (_sb) return _sb;
+  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+  _sb = createClient(SUPABASE_URL, SUPABASE_KEY);
   return _sb;
 }
+function getSB() { return _sb; }
 let currentUser = null;
 let saveTimeout = null;
 
@@ -645,18 +648,18 @@ async function authSubmit() {
   if (!email || !password) { msg.textContent = 'Email et mot de passe requis.'; msg.className='auth-msg error'; return; }
   msg.textContent = 'Chargement...'; msg.className='auth-msg';
   if (authMode === 'login') {
-    const { error } = await getSB().auth.signInWithPassword({ email, password });
+    const sb = await initSB(); const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { msg.textContent = 'Identifiants incorrects.'; msg.className='auth-msg error'; }
   } else {
     const pseudo = document.getElementById('auth-pseudo').value.trim() || email.split('@')[0];
-    const { error } = await getSB().auth.signUp({ email, password, options: { data: { pseudo } } });
+    const sb2 = await initSB(); const { error } = await sb2.auth.signUp({ email, password, options: { data: { pseudo } } });
     if (error) { msg.textContent = error.message; msg.className='auth-msg error'; }
     else { msg.textContent = 'Compte créé ! Vérifie ton email puis connecte-toi.'; msg.className='auth-msg success'; switchTab('login'); }
   }
 }
 
 async function authLogout() {
-  await getSB().auth.signOut();
+  const sb = await initSB(); await sb.auth.signOut();
   currentUser = null;
   state = { maps:{}, customEvents:[] };
   document.getElementById('auth-screen').style.display = 'flex';
@@ -666,7 +669,8 @@ async function authLogout() {
 // ── Chargement / Sauvegarde Supabase ─────────────────────────────────────
 async function loadFromSupabase() {
   try {
-    const { data, error } = await getSB().from('tracker_data')
+    const sb = await initSB();
+    const { data, error } = await sb.from('tracker_data')
       .select('data')
       .eq('user_id', currentUser.id)
       .maybeSingle();
@@ -685,7 +689,8 @@ async function loadFromSupabase() {
 async function saveToSupabase() {
   if (!currentUser) return;
   try {
-    const { error } = await getSB().from('tracker_data').upsert(
+    const sb = await initSB();
+    const { error } = await sb.from('tracker_data').upsert(
       { user_id: currentUser.id, data: state, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
     );
@@ -1532,7 +1537,7 @@ function applyCascade(selector) {
 }
 
 // ── Initialisation avec auth Supabase ────────────────────────────────────
-getSB().auth.onAuthStateChange(async (event, session) => {
+initSB().then(function(sb) { sb.auth.onAuthStateChange(async (event, session) => {
   if (session && session.user) {
     currentUser = session.user;
     // Afficher l'app
@@ -1557,7 +1562,7 @@ getSB().auth.onAuthStateChange(async (event, session) => {
     document.getElementById('auth-screen').style.display = 'flex';
     document.getElementById('app-layout').style.display = 'none';
   }
-});
+}); });
 </script>
 </div><!-- end app-layout -->
 </body>
